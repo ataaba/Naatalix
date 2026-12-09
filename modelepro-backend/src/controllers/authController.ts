@@ -413,7 +413,7 @@ export const changePassword = async (req: AuthenticatedRequest, res: Response): 
     if (!user) { res.status(404).json({ error: 'Utilisateur introuvable.' }); return; }
 
     const valid = await comparePassword(currentPassword, user.password);
-    if (!valid) { res.status(401).json({ error: 'Mot de passe actuel incorrect.' }); return; }
+    if (!valid) { res.status(422).json({ error: 'Mot de passe actuel incorrect.' }); return; }
 
     user.password = await hashPassword(newPassword);
     user.sessionVersion += 1;
