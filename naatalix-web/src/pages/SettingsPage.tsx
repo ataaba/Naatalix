@@ -393,10 +393,6 @@ export default function SettingsPage() {
           </div>
         )}
 
-        {/* ── Intégrations (dans onglet Entreprise) ── */}
-        {activeTab === 'company' && company && isAdmin && (
-          <PaytrackToggle company={company} />
-        )}
 
         {/* ── Onglet Équipe ── */}
         {activeTab === 'team' && <TeamTab members={members as CompanyUser[]} isLoading={membersLoading} />}
@@ -417,44 +413,6 @@ export default function SettingsPage() {
 
         {/* ── Onglet Journal ── */}
         {activeTab === 'journal' && <ActivityLogTab />}
-      </div>
-    </div>
-  )
-}
-
-// ── PaytrackToggle ────────────────────────────────────────────────────────────
-function PaytrackToggle({ company }: { company: Company }) {
-  const qc = useQueryClient()
-  const paytrackMutation = useMutation({
-    mutationFn: (actif: boolean) => companyApi.updateMe({ paytrackActif: actif } as any),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['company'] }) },
-  })
-
-  const actif = !!company.paytrackActif
-
-  return (
-    <div style={{ background: '#fff', border: '1px solid #e9edf5', borderRadius: '16px', padding: '20px', boxShadow: '0 1px 3px rgba(0,0,0,.04)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ color: 'var(--color-primary)', flexShrink: 0 }}>
-              <rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/>
-            </svg>
-            <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#1e293b' }}>Paiement en ligne — PayTrack</h3>
-            <span style={{ padding: '2px 8px', borderRadius: '100px', fontSize: '10px', fontWeight: 700, background: actif ? '#dcfce7' : '#f1f5f9', color: actif ? '#16a34a' : '#94a3b8' }}>
-              {actif ? 'Activé' : 'Désactivé'}
-            </span>
-          </div>
-          <p style={{ margin: 0, fontSize: '12px', color: '#94a3b8', maxWidth: '480px' }}>
-            Permet à vos clients de payer leurs factures en ligne via PayTrack. Nécessite que les variables d'environnement <code>PAYTRACK_API_URL</code>, <code>PAYTRACK_API_KEY</code> et <code>PAYTRACK_WEBHOOK_SECRET</code> soient configurées sur le serveur.
-          </p>
-        </div>
-        <button
-          onClick={() => paytrackMutation.mutate(!actif)}
-          disabled={paytrackMutation.isPending}
-          style={{ padding: '8px 20px', borderRadius: '10px', border: 'none', background: actif ? '#fee2e2' : 'var(--color-primary)', color: actif ? '#dc2626' : '#fff', fontSize: '13px', fontWeight: 700, cursor: 'pointer', opacity: paytrackMutation.isPending ? 0.6 : 1, flexShrink: 0 }}>
-          {paytrackMutation.isPending ? '…' : actif ? 'Désactiver' : 'Activer'}
-        </button>
       </div>
     </div>
   )
@@ -1060,7 +1018,11 @@ function SecurityTab({ company }: { company: Company | undefined }) {
 function SubscriptionTab({ company }: { company: Company | undefined }) {
   const { isAdmin } = usePermissions()
   const sub  = (company as any)?.subscription
-  const plan = sub?.plan
+  const planFromApi = sub?.plan
+  // Override DB prices with the frontend PLANS constant (source of truth = DexPay portal)
+  const plan = planFromApi
+    ? { ...planFromApi, ...(PLANS.find(p => p.code === planFromApi.code) ?? {}) }
+    : undefined
 
   const [cycle, setCycle] = useState<'mensuel' | 'annuel'>('mensuel')
   const [checkoutDone, setCheckoutDone] = useState(false)
