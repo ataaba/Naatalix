@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { register, login, verifyTwoFactor, logout, forgotPassword, resetPassword } from '../controllers/authController';
+import { register, login, verifyTwoFactor, logout, forgotPassword, resetPassword, changePassword } from '../controllers/authController';
 import { authLimiter } from '../middlewares/rateLimitMiddleware';
 import { protect } from '../middlewares/authMiddleware';
 
@@ -109,5 +109,6 @@ router.post('/reset-password', authLimiter, resetPassword);
  *         description: Déconnexion réussie
  */
 router.post('/logout', protect, logout);
+router.post('/change-password', protect, changePassword);
 
 export default router;

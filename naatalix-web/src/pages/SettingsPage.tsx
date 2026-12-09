@@ -9,8 +9,9 @@ import { useThemeStore, THEMES } from '@/store/themeStore'
 import {
   Buildings, Users, MapPin, ShieldCheck, CreditCard, ClockCounterClockwise,
   PencilSimple, Plus, ArrowRight, CheckCircle, Star, ArrowSquareOut, Trash,
-  Eye, EyeSlash, Check, Palette,
+  Eye, EyeSlash, Check, Palette, Lock,
 } from '@phosphor-icons/react'
+import { authApi } from '@/lib/api'
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const fmtDate = (iso?: string | null) =>
@@ -405,7 +406,8 @@ export default function SettingsPage() {
 
         {/* ── Onglet Sécurité ── */}
         {activeTab === 'security' && (
-          <div style={{ maxWidth: '560px', width: '100%', margin: '0 auto' }}>
+          <div style={{ maxWidth: '560px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <ChangePasswordCard />
             <SecurityTab company={company} />
           </div>
         )}
@@ -727,6 +729,84 @@ function SitesTab() {
             </div>
           ))}
         </div>
+      )}
+    </div>
+  )
+}
+
+// ── ChangePasswordCard ────────────────────────────────────────────────────────
+function ChangePasswordCard() {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' })
+  const [showCurrent, setShowCurrent] = useState(false)
+  const [showNext, setShowNext] = useState(false)
+  const [error, setError] = useState('')
+  const [success, setSuccess] = useState('')
+
+  const mutation = useMutation({
+    mutationFn: () => authApi.changePassword(form.current, form.next),
+    onSuccess: () => {
+      setSuccess('Mot de passe mis à jour.')
+      setForm({ current: '', next: '', confirm: '' })
+      setOpen(false)
+    },
+    onError: (err: any) => setError(err?.response?.data?.error ?? 'Erreur lors du changement.'),
+  })
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    if (form.next.length < 6) { setError('Le nouveau mot de passe doit contenir au moins 6 caractères.'); return }
+    if (form.next !== form.confirm) { setError('Les mots de passe ne correspondent pas.'); return }
+    mutation.mutate()
+  }
+
+  return (
+    <div style={cardCls}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: open ? '16px' : '0' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Lock size={15} weight="bold" color="#94a3b8" />
+          <p style={{ ...sectionLabel, margin: 0 }}>Mot de passe</p>
+        </div>
+        {!open && (
+          <button type="button" onClick={() => { setOpen(true); setSuccess(''); setError('') }}
+            style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', color: 'var(--color-primary)', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 600 }}>
+            <PencilSimple size={13} weight="bold" /> Modifier
+          </button>
+        )}
+      </div>
+      {success && !open && (
+        <p style={{ margin: 0, fontSize: '12px', color: '#16a34a', fontWeight: 600 }}>{success}</p>
+      )}
+      {open && (
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          {[
+            { key: 'current', label: 'Mot de passe actuel', show: showCurrent, toggle: () => setShowCurrent(v => !v) },
+            { key: 'next',    label: 'Nouveau mot de passe', show: showNext,    toggle: () => setShowNext(v => !v) },
+            { key: 'confirm', label: 'Confirmer le nouveau mot de passe', show: showNext, toggle: () => setShowNext(v => !v) },
+          ].map(({ key, label, show, toggle }) => (
+            <div key={key}>
+              <label style={labelCls}>{label}</label>
+              <div style={{ position: 'relative' }}>
+                <input className="st-input" type={show ? 'text' : 'password'}
+                  value={(form as any)[key]}
+                  onChange={(e) => setForm(f => ({ ...f, [key]: e.target.value }))}
+                  style={{ ...inputCls, paddingRight: '36px' }} autoComplete={key === 'current' ? 'current-password' : 'new-password'} />
+                <button type="button" onClick={toggle}
+                  style={{ position: 'absolute', right: '10px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#94a3b8', display: 'flex' }}>
+                  {show ? <EyeSlash size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+          ))}
+          {error && <p style={{ margin: 0, fontSize: '12px', color: '#dc2626' }}>{error}</p>}
+          <div style={{ display: 'flex', gap: '10px' }}>
+            <button type="submit" disabled={mutation.isPending} style={{ ...btnPrimary, opacity: mutation.isPending ? 0.7 : 1 }}>
+              {mutation.isPending ? 'Enregistrement…' : 'Enregistrer'}
+            </button>
+            <button type="button" onClick={() => { setOpen(false); setError('') }} style={btnOutline}>Annuler</button>
+          </div>
+        </form>
       )}
     </div>
   )

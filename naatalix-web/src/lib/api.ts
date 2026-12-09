@@ -35,6 +35,8 @@ export const authApi = {
     api.post<{ message: string; devToken?: string }>('/auth/forgot-password', { email }),
   resetPassword: (token: string, password: string) =>
     api.post<{ message: string }>('/auth/reset-password', { token, password }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api.post<{ message: string }>('/auth/change-password', { currentPassword, newPassword }),
 }
 
 // ── Company ───────────────────────────────────────────────────────────────────

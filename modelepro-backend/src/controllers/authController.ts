@@ -398,3 +398,30 @@ export const logout = async (req: AuthenticatedRequest, res: Response): Promise<
     res.status(500).json({ error: 'Une erreur est survenue lors de la déconnexion.' });
   }
 };
+
+export const changePassword = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+    if (!currentPassword || !newPassword) {
+      res.status(400).json({ error: 'Mot de passe actuel et nouveau mot de passe requis.' }); return;
+    }
+    if (newPassword.length < 6) {
+      res.status(400).json({ error: 'Le nouveau mot de passe doit contenir au moins 6 caractères.' }); return;
+    }
+
+    const user = await User.findByPk(req.user!.id);
+    if (!user) { res.status(404).json({ error: 'Utilisateur introuvable.' }); return; }
+
+    const valid = await comparePassword(currentPassword, user.password);
+    if (!valid) { res.status(401).json({ error: 'Mot de passe actuel incorrect.' }); return; }
+
+    user.password = await hashPassword(newPassword);
+    user.sessionVersion += 1;
+    await user.save();
+
+    res.status(200).json({ message: 'Mot de passe mis à jour avec succès.' });
+  } catch (error) {
+    console.error('Erreur changePassword :', error);
+    res.status(500).json({ error: 'Une erreur est survenue.' });
+  }
+};
