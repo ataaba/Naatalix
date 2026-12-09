@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, FormEvent } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { backofficeApi, type AdminMember, type SubscriptionHistoryEntry } from '@/lib/adminApi'
@@ -10,10 +10,6 @@ const BORDER = '#e9edf5'
 function fmtDate(d?: string | null) {
   if (!d) return '—'
   return new Date(d).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-function fmtMoney(n?: number | null) {
-  if (n == null) return '—'
-  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF', maximumFractionDigits: 0 }).format(n)
 }
 
 const STATUT: Record<string, { label: string; bg: string; color: string }> = {
@@ -47,6 +43,15 @@ export default function AdminCompanyDetailPage() {
   const [tab, setTab] = useState<Tab>('info')
   const [confirmAction, setConfirmAction] = useState<'suspend' | 'reactivate' | null>(null)
 
+  // Abonnement actions
+  type SubModal = 'changePlan' | 'renew' | 'extendTrial' | null
+  const [subModal, setSubModal] = useState<SubModal>(null)
+  const [selPlanId, setSelPlanId] = useState('')
+  const [selCycle, setSelCycle] = useState<'mensuel' | 'annuel'>('mensuel')
+  const [renewNote, setRenewNote] = useState('')
+  const [trialDays, setTrialDays] = useState('14')
+  const [subErr, setSubErr] = useState('')
+
   const { data: detail, isLoading } = useQuery({
     queryKey: ['admin-company', companyId],
     queryFn: () => backofficeApi.getCompany(companyId).then(r => r.data),
@@ -77,6 +82,44 @@ export default function AdminCompanyDetailPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-company', companyId] }); qc.invalidateQueries({ queryKey: ['admin-companies'] }); setConfirmAction(null) },
   })
 
+  const { data: plans = [] } = useQuery({
+    queryKey: ['admin-plans'],
+    queryFn: () => backofficeApi.listPlans(),
+    enabled: tab === 'abonnement',
+  })
+
+  const changePlanMut = useMutation({
+    mutationFn: () => backofficeApi.changePlan(companyId, Number(selPlanId), selCycle),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-company', companyId] }); qc.invalidateQueries({ queryKey: ['admin-company-history', companyId] }); setSubModal(null); setSubErr('') },
+    onError: (e: unknown) => { const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error; setSubErr(msg || 'Erreur') },
+  })
+  const renewMut = useMutation({
+    mutationFn: () => backofficeApi.renewSubscription(companyId, selCycle, renewNote || undefined),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-company', companyId] }); qc.invalidateQueries({ queryKey: ['admin-company-history', companyId] }); setSubModal(null); setSubErr(''); setRenewNote('') },
+    onError: (e: unknown) => { const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error; setSubErr(msg || 'Erreur') },
+  })
+  const extendMut = useMutation({
+    mutationFn: () => backofficeApi.extendTrial(companyId, Number(trialDays)),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['admin-company', companyId] }); qc.invalidateQueries({ queryKey: ['admin-company-history', companyId] }); setSubModal(null); setSubErr('') },
+    onError: (e: unknown) => { const msg = (e as { response?: { data?: { error?: string } } })?.response?.data?.error; setSubErr(msg || 'Erreur') },
+  })
+
+  function openSubModal(m: 'changePlan' | 'renew' | 'extendTrial') {
+    setSubErr(''); setSelCycle('mensuel'); setRenewNote(''); setTrialDays('14')
+    if (m === 'changePlan') setSelPlanId(String(abonnement?.plan?.id ?? ''))
+    setSubModal(m)
+  }
+
+  function handleSubSubmit(e: FormEvent) {
+    e.preventDefault()
+    setSubErr('')
+    if (subModal === 'changePlan') { if (!selPlanId) { setSubErr('Choisissez un plan.'); return } changePlanMut.mutate() }
+    else if (subModal === 'renew') renewMut.mutate()
+    else if (subModal === 'extendTrial') { if (!trialDays || Number(trialDays) <= 0) { setSubErr('Nombre de jours invalide.'); return } extendMut.mutate() }
+  }
+
+  const subSaving = changePlanMut.isPending || renewMut.isPending || extendMut.isPending
+
   const statut = abonnement?.statutEffectif ?? abonnement?.statut ?? 'inactif'
   const statutConfig = STATUT[statut] ?? STATUT.inactif
   const actLoading = suspendMut.isPending || reactivateMut.isPending
@@ -89,7 +132,7 @@ export default function AdminCompanyDetailPage() {
 
   if (isLoading) return (
     <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-      {Array.from({length:3}).map((_,i) => <div key={i} style={{ background:'#fff', borderRadius:12, border:`1px solid ${BORDER}`, padding:24, height:80, background:'linear-gradient(90deg,#f1f5f9 25%,#e9edf5 50%,#f1f5f9 75%)', backgroundSize:'200% 100%', animation:'sk 1.4s infinite' }} />)}
+      {Array.from({length:3}).map((_,i) => <div key={i} style={{ borderRadius:12, border:`1px solid ${BORDER}`, padding:24, height:80, background:'linear-gradient(90deg,#f1f5f9 25%,#e9edf5 50%,#f1f5f9 75%)', backgroundSize:'200% 100%', animation:'sk 1.4s infinite' }} />)}
       <style>{`@keyframes sk{0%{background-position:200% 0}100%{background-position:-200% 0}}`}</style>
     </div>
   )
@@ -244,6 +287,24 @@ export default function AdminCompanyDetailPage() {
           {/* Abonnement tab */}
           {tab === 'abonnement' && (
             <>
+              {/* Actions superadmin */}
+              {isSuperadmin && (
+                <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginBottom:16 }}>
+                  <button onClick={() => openSubModal('changePlan')} style={{ display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:7, border:'none', background:'#eff6ff', color:'#3b82f6', fontSize:13, fontWeight:600, cursor:'pointer' }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="1" y="4" width="22" height="16" rx="2"/><line x1="1" y1="10" x2="23" y2="10"/></svg>
+                    Changer le plan
+                  </button>
+                  <button onClick={() => openSubModal('renew')} style={{ display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:7, border:'none', background:'#f0fdf4', color:'#16a34a', fontSize:13, fontWeight:600, cursor:'pointer' }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                    Renouveler
+                  </button>
+                  <button onClick={() => openSubModal('extendTrial')} style={{ display:'flex', alignItems:'center', gap:6, padding:'7px 14px', borderRadius:7, border:'none', background:'#fefce8', color:'#ca8a04', fontSize:13, fontWeight:600, cursor:'pointer' }}>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    Prolonger l'essai
+                  </button>
+                </div>
+              )}
+
               {/* Abonnement actuel */}
               {abonnement && (
                 <div style={{ background:'#f8fafc', border:`1px solid ${BORDER}`, borderRadius:10, padding:'16px 18px', marginBottom:20 }}>
@@ -310,6 +371,75 @@ export default function AdminCompanyDetailPage() {
           )}
         </div>
       </div>
+
+      {/* Subscription action modal */}
+      {subModal && (
+        <div style={{ position:'fixed', inset:0, zIndex:100, background:'rgba(0,0,0,.45)', backdropFilter:'blur(4px)', display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}
+          onClick={() => !subSaving && setSubModal(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:14, padding:'28px', width:'100%', maxWidth:420, boxShadow:'0 20px 60px rgba(0,0,0,.15)' }}>
+            <div style={{ fontWeight:700, fontSize:17, color:'#0f172a', marginBottom:18 }}>
+              {subModal === 'changePlan' && 'Changer le plan'}
+              {subModal === 'renew' && 'Renouveler l\'abonnement'}
+              {subModal === 'extendTrial' && 'Prolonger la période d\'essai'}
+            </div>
+            <form onSubmit={handleSubSubmit} style={{ display:'flex', flexDirection:'column', gap:14 }}>
+              {subModal === 'changePlan' && (
+                <>
+                  <div>
+                    <label style={{ display:'block', fontSize:13, fontWeight:500, color:'#475569', marginBottom:6 }}>Nouveau plan</label>
+                    <select value={selPlanId} onChange={e => setSelPlanId(e.target.value)}
+                      style={{ width:'100%', padding:'9px 12px', border:`1.5px solid ${BORDER}`, borderRadius:8, fontSize:14, color:'#1e293b', background:'#fff' }}>
+                      <option value="">— Choisir —</option>
+                      {plans.map(p => <option key={p.id} value={String(p.id)}>{p.nom} ({p.code})</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display:'block', fontSize:13, fontWeight:500, color:'#475569', marginBottom:6 }}>Cycle de facturation</label>
+                    <select value={selCycle} onChange={e => setSelCycle(e.target.value as 'mensuel' | 'annuel')}
+                      style={{ width:'100%', padding:'9px 12px', border:`1.5px solid ${BORDER}`, borderRadius:8, fontSize:14, color:'#1e293b', background:'#fff' }}>
+                      <option value="mensuel">Mensuel</option>
+                      <option value="annuel">Annuel</option>
+                    </select>
+                  </div>
+                </>
+              )}
+              {subModal === 'renew' && (
+                <>
+                  <div>
+                    <label style={{ display:'block', fontSize:13, fontWeight:500, color:'#475569', marginBottom:6 }}>Cycle</label>
+                    <select value={selCycle} onChange={e => setSelCycle(e.target.value as 'mensuel' | 'annuel')}
+                      style={{ width:'100%', padding:'9px 12px', border:`1.5px solid ${BORDER}`, borderRadius:8, fontSize:14, color:'#1e293b', background:'#fff' }}>
+                      <option value="mensuel">Mensuel (+30 jours)</option>
+                      <option value="annuel">Annuel (+365 jours)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display:'block', fontSize:13, fontWeight:500, color:'#475569', marginBottom:6 }}>Note (optionnel)</label>
+                    <input value={renewNote} onChange={e => setRenewNote(e.target.value)} placeholder="ex: paiement reçu le 09/12/2026"
+                      style={{ width:'100%', padding:'9px 12px', border:`1.5px solid ${BORDER}`, borderRadius:8, fontSize:14, color:'#1e293b', background:'#f8fafc', boxSizing:'border-box' }} />
+                  </div>
+                </>
+              )}
+              {subModal === 'extendTrial' && (
+                <div>
+                  <label style={{ display:'block', fontSize:13, fontWeight:500, color:'#475569', marginBottom:6 }}>Nombre de jours supplémentaires (1–90)</label>
+                  <input type="number" min={1} max={90} value={trialDays} onChange={e => setTrialDays(e.target.value)}
+                    style={{ width:'50%', padding:'9px 12px', border:`1.5px solid ${BORDER}`, borderRadius:8, fontSize:14, color:'#1e293b', background:'#f8fafc', boxSizing:'border-box' }} />
+                </div>
+              )}
+              {subErr && <div style={{ color:'#ef4444', fontSize:13 }}>{subErr}</div>}
+              <div style={{ display:'flex', gap:10, justifyContent:'flex-end', marginTop:4 }}>
+                <button type="button" onClick={() => setSubModal(null)} disabled={subSaving}
+                  style={{ padding:'9px 18px', borderRadius:8, border:`1.5px solid ${BORDER}`, background:'#fff', fontSize:14, fontWeight:500, color:'#475569', cursor:'pointer' }}>Annuler</button>
+                <button type="submit" disabled={subSaving}
+                  style={{ padding:'9px 18px', borderRadius:8, border:'none', background:ACCENT, color:'#fff', fontSize:14, fontWeight:600, cursor:'pointer', opacity:subSaving?0.7:1 }}>
+                  {subSaving ? 'En cours…' : 'Confirmer'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Confirm modal */}
       {confirmAction && (

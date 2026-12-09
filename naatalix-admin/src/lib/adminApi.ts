@@ -41,6 +41,12 @@ export const backofficeApi = {
     adminApi.patch(`/backoffice/companies/${id}/suspend`, { motif: motif ?? null }),
   reactivateCompany: (id: number) =>
     adminApi.patch(`/backoffice/companies/${id}/reactivate`, {}),
+  changePlan: (id: number, planId: number, cycle?: 'mensuel' | 'annuel') =>
+    adminApi.patch(`/backoffice/companies/${id}/subscription/plan`, { planId, cycle }),
+  renewSubscription: (id: number, cycle?: 'mensuel' | 'annuel', note?: string) =>
+    adminApi.post(`/backoffice/companies/${id}/subscription/renew`, { cycle, note }),
+  extendTrial: (id: number, jours: number) =>
+    adminApi.post(`/backoffice/companies/${id}/trial/extend`, { jours }),
 
   // Plans
   listPlans: () =>

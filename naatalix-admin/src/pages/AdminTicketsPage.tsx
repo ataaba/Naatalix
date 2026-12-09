@@ -57,7 +57,7 @@ export default function AdminTicketsPage() {
   const [statutFilter, setStatutFilter] = useState('')
   const [prioriteFilter, setPrioriteFilter] = useState('')
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<TicketDetail | null>(null)
+  const [selected, setSelected] = useState<Ticket | null>(null)
   const [reply, setReply] = useState('')
   const [interne, setInterne] = useState(false)
   const [newStatut, setNewStatut] = useState('')
@@ -68,7 +68,7 @@ export default function AdminTicketsPage() {
     queryFn: () => backofficeApi.listTickets({ statut: statutFilter || undefined, priorite: prioriteFilter || undefined, page }),
   })
 
-  const tickets: Ticket[] = data?.data ?? []
+  const tickets = (data?.data ?? []) as Ticket[]
   const totalPages = data?.totalPages ?? 1
 
   const detailQ = useQuery<TicketDetail>({
