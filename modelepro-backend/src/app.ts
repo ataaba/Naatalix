@@ -154,8 +154,14 @@ if (process.env.NODE_ENV !== 'production') {
   });
 }
 
-// Route de test pour la santé de l'API
-app.get('/api/health', (req: Request, res: Response) => {
+// Routes racines et santé de l'API
+app.get('/', (_req: Request, res: Response) => {
+  res.status(200).json({ status: 'OK', name: 'API Naatalix' });
+});
+app.get('/api', (_req: Request, res: Response) => {
+  res.status(200).json({ status: 'OK', name: 'API Naatalix' });
+});
+app.get('/api/health', (_req: Request, res: Response) => {
   res.status(200).json({ status: 'OK', message: 'Le serveur répond et le routage est actif.' });
 });
 
