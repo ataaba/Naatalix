@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeSlash, CheckCircle, Phone, EnvelopeSimple } from '@phosphor-icons/react'
 import { authApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
+import PhoneInput from '@/components/PhoneInput'
 
 type Step = 'credentials' | 'otp'
 type IdentifierMode = 'phone' | 'email'
@@ -195,18 +196,28 @@ export default function LoginPage() {
                   <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text)' }}>
                     {mode === 'phone' ? 'Numéro de téléphone' : 'Adresse email'}
                   </span>
-                  <input
-                    key={mode}
-                    type={mode === 'phone' ? 'tel' : 'email'}
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    placeholder={mode === 'phone' ? '+221 77 000 00 00' : 'contact@monentreprise.sn'}
-                    style={inputStyle}
-                    onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
-                    onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')}
-                    autoFocus
-                  />
+                  {mode === 'phone' ? (
+                    <PhoneInput
+                      key="phone"
+                      value={identifier}
+                      onChange={setIdentifier}
+                      inputStyle={inputStyle}
+                      autoFocus
+                    />
+                  ) : (
+                    <input
+                      key="email"
+                      type="email"
+                      required
+                      value={identifier}
+                      onChange={(e) => setIdentifier(e.target.value)}
+                      placeholder="contact@monentreprise.sn"
+                      style={inputStyle}
+                      onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
+                      onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')}
+                      autoFocus
+                    />
+                  )}
                 </label>
 
                 <label style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>

@@ -126,11 +126,17 @@ export const register = async (req: Request, res: Response): Promise<void> => {
   }
 };
 
+// Indicatifs CEDEAO triés du plus long au plus court pour éviter les faux positifs
+const CEDEAO_DIAL_CODES = ['245', '238', '232', '231', '234', '233', '228', '229', '227', '226', '225', '224', '223', '222', '221', '220'];
+
 const cleanPhone = (p: string) => {
   const digits = p.replace(/\D/g, '');
-  if (digits.length === 9) return digits; // ex: 774979236
-  if (digits.length === 10 && digits.startsWith('0')) return digits.slice(1); // ex: 0774979236 -> 774979236
-  if (digits.length === 12 && digits.startsWith('221')) return digits.slice(3); // ex: 221774979236 -> 774979236
+  if (digits.startsWith('0') && digits.length >= 9) return digits.slice(1);
+  for (const code of CEDEAO_DIAL_CODES) {
+    if (digits.startsWith(code) && digits.length > code.length + 5) {
+      return digits.slice(code.length);
+    }
+  }
   return digits;
 };
 
@@ -147,13 +153,14 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 
     const phoneNormalized = cleanPhone(identifier);
 
-    // Chercher l'utilisateur par son numéro de téléphone (avec/sans 0 initial) OU par son email
+    // Chercher l'utilisateur par son numéro de téléphone (avec ou sans indicatif) OU par son email
     const user = await User.findOne({
       where: {
         [Op.or]: [
           { telephone: identifier },
           { telephone: phoneNormalized },
           { telephone: `0${phoneNormalized}` },
+          ...CEDEAO_DIAL_CODES.map((code) => ({ telephone: `+${code}${phoneNormalized}` })),
           { email: identifier }
         ]
       }

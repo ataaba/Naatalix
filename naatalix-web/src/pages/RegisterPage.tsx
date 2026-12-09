@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Eye, EyeSlash, CheckCircle } from '@phosphor-icons/react'
 import { companyApi } from '@/lib/api'
 import { useAuthStore } from '@/store/authStore'
+import PhoneInput from '@/components/PhoneInput'
 
 const PLANS = [
   { id: 'essentiel', name: 'Essentiel', prixMensuel: 5_000, prixAnnuel: 50_000, limits: '3 utilisateurs · 1 site', popular: false,
@@ -140,9 +141,7 @@ export default function RegisterPage() {
 
             <div>
               <label style={labelStyle}>Téléphone *</label>
-              <input type="tel" required value={form.phone} onChange={(e) => updateField('phone', e.target.value)} placeholder="+221 77 000 00 00" style={inputStyle}
-                onFocus={(e) => (e.target.style.borderColor = 'var(--color-primary)')}
-                onBlur={(e) => (e.target.style.borderColor = 'var(--color-border)')} />
+              <PhoneInput value={form.phone} onChange={(v) => updateField('phone', v)} inputStyle={inputStyle} placeholder="77 000 00 00" />
             </div>
 
             <div>
