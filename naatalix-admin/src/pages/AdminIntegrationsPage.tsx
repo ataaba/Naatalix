@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { backofficeApi, type DexpayEvent } from '@/lib/adminApi'
 
-const ACCENT = '#0d9488'
 const BORDER = '#e9edf5'
 
 function fmtDate(d?: string) {
