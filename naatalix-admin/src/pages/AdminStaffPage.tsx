@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { backofficeApi, type AdminStaff, type CreateStaffPayload } from '@/lib/adminApi'
 import { useAdminAuthStore } from '@/store/adminAuthStore'
 
+type Confirm2FAReset = { staff: AdminStaff }
+
 const ACCENT = '#0d9488'
 const BORDER = '#e9edf5'
 
@@ -28,10 +30,12 @@ type ConfirmToggle = { staff: AdminStaff; newStatut: 'actif' | 'suspendu' }
 
 export default function AdminStaffPage() {
   const qc = useQueryClient()
-  const { staffName: myName } = useAdminAuthStore()
+  const { staffName: myName, platformRole: myRole } = useAdminAuthStore()
 
   const [showCreate, setShowCreate] = useState(false)
   const [confirmToggle, setConfirmToggle] = useState<ConfirmToggle | null>(null)
+  const [confirm2FA, setConfirm2FA] = useState<Confirm2FAReset | null>(null)
+  const [reset2FADone, setReset2FADone] = useState<number | null>(null)
 
   // Form state
   const [nom, setNom] = useState('')
@@ -66,6 +70,15 @@ export default function AdminStaffPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-staff'] })
       setConfirmToggle(null)
+    },
+  })
+
+  const reset2FAMut = useMutation({
+    mutationFn: (id: number) => backofficeApi.resetStaff2FA(id),
+    onSuccess: (_, id) => {
+      setConfirm2FA(null)
+      setReset2FADone(id)
+      setTimeout(() => setReset2FADone(null), 3000)
     },
   })
 
@@ -157,11 +170,18 @@ export default function AdminStaffPage() {
                         <td style={{ fontSize:13, color:'#64748b' }}>{fmtDate(s.createdAt)}</td>
                         <td><span style={{ padding:'2px 10px', borderRadius:20, background:sb.bg, color:sb.color, fontSize:12, fontWeight:600, textTransform:'capitalize' }}>{s.statut}</span></td>
                         <td style={{ textAlign:'right' }}>
-                          {!isMe && (
-                            s.statut === 'suspendu'
-                              ? <button className="st-btn" style={{ background:'#dcfce7', color:'#16a34a' }} onClick={() => setConfirmToggle({ staff:s, newStatut:'actif' })}>Réactiver</button>
-                              : <button className="st-btn" style={{ background:'#fee2e2', color:'#ef4444' }} onClick={() => setConfirmToggle({ staff:s, newStatut:'suspendu' })}>Suspendre</button>
-                          )}
+                          <div style={{ display:'flex', gap:6, justifyContent:'flex-end', flexWrap:'wrap' }}>
+                            {!isMe && (
+                              s.statut === 'suspendu'
+                                ? <button className="st-btn" style={{ background:'#dcfce7', color:'#16a34a' }} onClick={() => setConfirmToggle({ staff:s, newStatut:'actif' })}>Réactiver</button>
+                                : <button className="st-btn" style={{ background:'#fee2e2', color:'#ef4444' }} onClick={() => setConfirmToggle({ staff:s, newStatut:'suspendu' })}>Suspendre</button>
+                            )}
+                            {!isMe && myRole === 'superadmin' && (
+                              reset2FADone === s.id
+                                ? <span style={{ fontSize:11, padding:'3px 9px', borderRadius:10, background:'#dcfce7', color:'#16a34a' }}>2FA réinitialisée</span>
+                                : <button className="st-btn" style={{ background:'#f1f5f9', color:'#475569' }} onClick={() => setConfirm2FA({ staff:s })}>Réinit. 2FA</button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     )
@@ -240,6 +260,32 @@ export default function AdminStaffPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* 2FA reset confirmation modal */}
+      {confirm2FA && (
+        <div style={{ position:'fixed', inset:0, zIndex:100, background:'rgba(0,0,0,.45)', backdropFilter:'blur(4px)', display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}
+          onClick={() => !reset2FAMut.isPending && setConfirm2FA(null)}>
+          <div onClick={e => e.stopPropagation()} style={{ background:'#fff', borderRadius:14, padding:'28px', width:'100%', maxWidth:380, boxShadow:'0 20px 60px rgba(0,0,0,.15)' }}>
+            <div style={{ fontWeight:700, fontSize:16, color:'#0f172a', marginBottom:8 }}>Réinitialiser la 2FA</div>
+            <div style={{ fontSize:14, color:'#475569', lineHeight:1.5, marginBottom:22 }}>
+              La 2FA de <strong>{confirm2FA.staff.prenom} {confirm2FA.staff.nom}</strong> sera désactivée. Ils devront la reconfigurer à la prochaine connexion.
+            </div>
+            {reset2FAMut.isError && (
+              <div style={{ padding:'8px 12px', borderRadius:7, background:'#fef2f2', color:'#dc2626', fontSize:13, marginBottom:14 }}>
+                Une erreur est survenue.
+              </div>
+            )}
+            <div style={{ display:'flex', gap:10, justifyContent:'flex-end' }}>
+              <button onClick={() => setConfirm2FA(null)} disabled={reset2FAMut.isPending}
+                style={{ padding:'9px 18px', borderRadius:8, border:`1.5px solid ${BORDER}`, background:'#fff', fontSize:14, fontWeight:500, color:'#475569', cursor:'pointer' }}>Annuler</button>
+              <button onClick={() => reset2FAMut.mutate(confirm2FA.staff.id)} disabled={reset2FAMut.isPending}
+                style={{ padding:'9px 18px', borderRadius:8, border:'none', fontSize:14, fontWeight:600, cursor:'pointer', background:'#f59e0b', color:'#fff', opacity:reset2FAMut.isPending?.7:1 }}>
+                {reset2FAMut.isPending ? 'En cours…' : 'Réinitialiser'}
+              </button>
+            </div>
           </div>
         </div>
       )}

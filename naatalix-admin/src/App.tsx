@@ -10,6 +10,7 @@ import AdminStaffPage from '@/pages/AdminStaffPage'
 import AdminPlansPage from '@/pages/AdminPlansPage'
 import AdminTicketsPage from '@/pages/AdminTicketsPage'
 import AdminAuditLogsPage from '@/pages/AdminAuditLogsPage'
+import AdminIntegrationsPage from '@/pages/AdminIntegrationsPage'
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, retry: 1 } },
@@ -43,6 +44,7 @@ export default function App() {
             <Route path="/plans"             element={<AdminPlansPage />} />
             <Route path="/tickets"           element={<AdminTicketsPage />} />
             <Route path="/audit-logs"        element={<AdminAuditLogsPage />} />
+            <Route path="/integrations"      element={<AdminIntegrationsPage />} />
           </Route>
 
           <Route path="*" element={<Navigate to="/dashboard" replace />} />

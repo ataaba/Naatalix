@@ -67,7 +67,7 @@ afterAll(async () => {
 
 jest.setTimeout(30000);
 
-describe('Sécurité de l’inscription publique', () => {
+describe("Sécurité de l'inscription publique", () => {
   it('refuse et ne crée aucun compte pour un rôle privilégié passé à /auth/register', async () => {
     for (const role of ['ataaba_staff', 'admin', 'entreprise']) {
       const res = await request(app).post('/api/v1/auth/register').send({
@@ -79,7 +79,7 @@ describe('Sécurité de l’inscription publique', () => {
   });
 });
 
-describe('Back-office ATAABA — contrôle d’accès', () => {
+describe("Back-office ATAABA — contrôle d'accès", () => {
   it('refuse sans token (401), avec un compte entreprise ou ModèlePro (403)', async () => {
     expect((await request(app).get('/api/v1/backoffice/companies')).status).toBe(401);
     expect((await request(app).get('/api/v1/backoffice/companies').set('Authorization', `Bearer ${companyAToken}`)).status).toBe(403);
@@ -95,7 +95,7 @@ describe('Back-office ATAABA — contrôle d’accès', () => {
     expect((await request(app).post('/api/v1/backoffice/plans').set('Authorization', `Bearer ${supportToken}`).send({ code: 'x', nom: 'X' })).status).toBe(403);
   });
 
-  it('un membre du personnel suspendu perd l’accès immédiatement (token encore valide)', async () => {
+  it("un membre du personnel suspendu perd l'accès immédiatement (token encore valide)", async () => {
     await request(app).patch(`/api/v1/backoffice/staff/${staffSupportId}/status`).set('Authorization', `Bearer ${superToken}`).send({ statut: 'suspendu' });
     // 401 (authMiddleware.protect revalide le compte à chaque requête, Phase 5) et non plus 403 :
     // la suspension est désormais détectée avant même d'atteindre requirePlatformStaff.
@@ -113,7 +113,7 @@ describe('Back-office ATAABA — contrôle d’accès', () => {
 });
 
 describe('Back-office ATAABA — supervision des entreprises', () => {
-  it('liste les entreprises avec leur abonnement d’essai créé à l’inscription', async () => {
+  it("liste les entreprises avec leur abonnement d'essai créé à l'inscription", async () => {
     const res = await request(app).get('/api/v1/backoffice/companies').set('Authorization', `Bearer ${superToken}`);
     expect(res.status).toBe(200);
     expect(res.body.total).toBe(2);
@@ -122,12 +122,12 @@ describe('Back-office ATAABA — supervision des entreprises', () => {
     expect(alpha.abonnement.plan.code).toBe('business');
   });
 
-  it('filtre par statut d’abonnement et par nom', async () => {
+  it("filtre par statut d'abonnement et par nom", async () => {
     const res = await request(app).get('/api/v1/backoffice/companies?search=alpha&statutAbonnement=essai').set('Authorization', `Bearer ${superToken}`);
     expect(res.body.total).toBe(1);
   });
 
-  it('détail entreprise : métriques d’usage (compteurs) sans contenu métier, et accès journalisé', async () => {
+  it("détail entreprise : métriques d'usage (compteurs) sans contenu métier, et accès journalisé", async () => {
     await request(app).post('/api/v1/crm/customers').set('Authorization', `Bearer ${companyAToken}`).send({ nom: 'Client secret' });
     const res = await request(app).get(`/api/v1/backoffice/companies/${companyAId}`).set('Authorization', `Bearer ${superToken}`);
     expect(res.status).toBe(200);
@@ -172,7 +172,7 @@ describe('Abonnements — suspension, expiration, renouvellement', () => {
     expect(write.status).toBe(201);
   });
 
-  it('essai échu : lecture seule immédiate, puis le job persiste l’expiration et notifie l’admin', async () => {
+  it("essai échu : lecture seule immédiate, puis le job persiste l'expiration et notifie l'admin", async () => {
     await CompanySubscription.update({ dateFinEssai: new Date(Date.now() - 24 * 3600 * 1000) }, { where: { companyId: companyAId } });
 
     const write = await request(app).post('/api/v1/crm/customers').set('Authorization', `Bearer ${companyAToken}`).send({ nom: 'Trop tard' });
@@ -199,7 +199,7 @@ describe('Abonnements — suspension, expiration, renouvellement', () => {
     expect(write.status).toBe(201);
   });
 
-  it('alerte 3 jours avant l’échéance, une seule fois', async () => {
+  it("alerte 3 jours avant l'échéance, une seule fois", async () => {
     await CompanySubscription.update({ dateFinPeriode: new Date(Date.now() + 2 * 24 * 3600 * 1000), alerteExpirationEnvoyee: false }, { where: { companyId: companyAId } });
     const before = await Notification.count({ where: { userId: companyAAdminId } });
     const first = await runSubscriptionMaintenance();
@@ -208,7 +208,7 @@ describe('Abonnements — suspension, expiration, renouvellement', () => {
     expect((await runSubscriptionMaintenance()).alerted).toBe(0);
   });
 
-  it('envoie aussi un e-mail à l’admin lors de l’alerte d’expiration (Phase 5, alertes métier)', async () => {
+  it("envoie aussi un e-mail à l'admin lors de l'alerte d'expiration (Phase 5, alertes métier)", async () => {
     const reg = await request(app).post('/api/v1/companies/register').send({
       companyNom: 'Email Alert SARL', nom: 'Ka', prenom: 'Modou', telephone: '794000099', email: 'admin-alert@example.com', password: 'password',
     });
@@ -224,7 +224,7 @@ describe('Abonnements — suspension, expiration, renouvellement', () => {
     sendEmailSpy.mockRestore();
   });
 
-  it('prolongation d’essai', async () => {
+  it("prolongation d'essai", async () => {
     const res = await request(app).post(`/api/v1/backoffice/companies/${companyBId}/trial/extend`)
       .set('Authorization', `Bearer ${superToken}`).send({ jours: 10 });
     expect(res.status).toBe(200);
@@ -233,7 +233,7 @@ describe('Abonnements — suspension, expiration, renouvellement', () => {
     expect(bad.status).toBe(400);
   });
 
-  it('historique des changements d’abonnement conservé', async () => {
+  it("historique des changements d'abonnement conservé", async () => {
     const res = await request(app).get(`/api/v1/backoffice/companies/${companyAId}/subscription/history`).set('Authorization', `Bearer ${readonlyToken}`);
     const types = res.body.map((e: any) => e.type);
     expect(types).toEqual(expect.arrayContaining(['creation', 'suspension', 'reactivation', 'expiration', 'renouvellement']));
@@ -251,7 +251,7 @@ describe('Plans et quotas', () => {
     expect(updated.body.prixMensuel).toBe(6000);
   });
 
-  it('quota utilisateurs : l’ajout au-delà du plan est refusé (403 QUOTA_EXCEEDED)', async () => {
+  it("quota utilisateurs : l'ajout au-delà du plan est refusé (403 QUOTA_EXCEEDED)", async () => {
     const mini = await SubscriptionPlan.findOne({ where: { code: 'mini' } });
     const change = await request(app).patch(`/api/v1/backoffice/companies/${companyBId}/subscription/plan`)
       .set('Authorization', `Bearer ${superToken}`).send({ planId: mini!.id });
@@ -272,7 +272,7 @@ describe('Plans et quotas', () => {
     expect(res.body.code).toBe('QUOTA_EXCEEDED');
   });
 
-  it('refuse de passer à un plan plus petit que le nombre d’utilisateurs actifs', async () => {
+  it("refuse de passer à un plan plus petit que le nombre d'utilisateurs actifs", async () => {
     for (let i = 0; i < 3; i++) {
       await request(app).post('/api/v1/companies/members').set('Authorization', `Bearer ${companyAToken}`)
         .send({ nom: 'A', prenom: `M${i}`, telephone: `79420000${i}`, password: 'password', companyRole: 'readonly' });
@@ -284,12 +284,168 @@ describe('Plans et quotas', () => {
   });
 });
 
-describe('Journal d’audit', () => {
+describe("Journal d'audit", () => {
   it('trace les actions sensibles du back-office (acteur, action, objet, résultat)', async () => {
     const res = await request(app).get('/api/v1/backoffice/audit-logs?limit=100').set('Authorization', `Bearer ${superToken}`);
     const actions = res.body.data.map((l: any) => l.action);
     expect(actions).toEqual(expect.arrayContaining(['staff.create', 'staff.status', 'company.suspend', 'company.reactivate', 'subscription.renew', 'plan.create', 'subscription.plan_change']));
     expect(res.body.data[0]).toHaveProperty('actorUserId');
     expect(res.body.data[0].resultat).toBe('succes');
+  });
+});
+
+describe('Back-office — tickets support', () => {
+  let ticketId: number;
+
+  it('une entreprise crée un ticket, le back-office le voit dans la liste', async () => {
+    const create = await request(app).post('/api/v1/support/tickets').set('Authorization', `Bearer ${companyAToken}`)
+      .send({ sujet: 'Problème de facturation', message: 'Je ne peux pas créer de facture.' });
+    expect(create.status).toBe(201);
+    ticketId = create.body.id;
+
+    const list = await request(app).get('/api/v1/backoffice/tickets').set('Authorization', `Bearer ${supportToken}`);
+    expect(list.status).toBe(200);
+    expect(list.body.total).toBeGreaterThanOrEqual(1);
+    const found = list.body.data.find((t: any) => t.id === ticketId);
+    expect(found).toBeDefined();
+    expect(found.sujet).toBe('Problème de facturation');
+  });
+
+  it('le staff récupère le détail du ticket avec les messages', async () => {
+    const res = await request(app).get(`/api/v1/backoffice/tickets/${ticketId}`).set('Authorization', `Bearer ${supportToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.id).toBe(ticketId);
+    expect(Array.isArray(res.body.messages)).toBe(true);
+    expect(res.body.messages.length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('le staff répond au ticket (message public + note interne)', async () => {
+    const pub = await request(app).post(`/api/v1/backoffice/tickets/${ticketId}/messages`).set('Authorization', `Bearer ${supportToken}`)
+      .send({ message: 'Nous regardons le problème.', interne: false });
+    expect(pub.status).toBe(201);
+    expect(pub.body.interne).toBe(false);
+
+    const intern = await request(app).post(`/api/v1/backoffice/tickets/${ticketId}/messages`).set('Authorization', `Bearer ${superToken}`)
+      .send({ message: 'Note interne : bug connu, fix en cours.', interne: true });
+    expect(intern.status).toBe(201);
+    expect(intern.body.interne).toBe(true);
+  });
+
+  it("l'entreprise voit les messages publics mais pas les notes internes", async () => {
+    const res = await request(app).get(`/api/v1/support/tickets/${ticketId}`).set('Authorization', `Bearer ${companyAToken}`);
+    expect(res.status).toBe(200);
+    const internals = res.body.messages.filter((m: any) => m.interne === true);
+    expect(internals.length).toBe(0);
+  });
+
+  it('le staff met à jour le statut et la priorité du ticket', async () => {
+    const res = await request(app).patch(`/api/v1/backoffice/tickets/${ticketId}`).set('Authorization', `Bearer ${supportToken}`)
+      .send({ statut: 'en_cours', priorite: 'haute' });
+    expect(res.status).toBe(200);
+    expect(res.body.statut).toBe('en_cours');
+    expect(res.body.priorite).toBe('haute');
+  });
+
+  it('un readonly ne peut pas répondre à un ticket ni changer son statut', async () => {
+    expect((await request(app).post(`/api/v1/backoffice/tickets/${ticketId}/messages`).set('Authorization', `Bearer ${readonlyToken}`)
+      .send({ message: 'Hacked.', interne: false })).status).toBe(403);
+    expect((await request(app).patch(`/api/v1/backoffice/tickets/${ticketId}`).set('Authorization', `Bearer ${readonlyToken}`)
+      .send({ statut: 'resolu' })).status).toBe(403);
+  });
+
+  it('filtre par statut fonctionne', async () => {
+    const res = await request(app).get('/api/v1/backoffice/tickets?statut=en_cours').set('Authorization', `Bearer ${supportToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.every((t: any) => t.statut === 'en_cours')).toBe(true);
+  });
+});
+
+describe('Staff 2FA (TOTP)', () => {
+  let staffFor2FAToken: string;
+  let staffFor2FAId: number;
+
+  beforeAll(async () => {
+    const created = await request(app).post('/api/v1/backoffice/staff').set('Authorization', `Bearer ${superToken}`)
+      .send({ nom: 'TwoFA', prenom: 'Test', telephone: '700000099', password: 'MotDePasse-Staff-1', platformRole: 'support' });
+    staffFor2FAId = created.body.id;
+    staffFor2FAToken = await login('700000099');
+  });
+
+  it('un staff non-staff ne peut pas accéder aux routes 2FA backoffice', async () => {
+    expect((await request(app).post('/api/v1/backoffice/2fa/setup').set('Authorization', `Bearer ${companyAToken}`)).status).toBe(403);
+  });
+
+  it("setup renvoie l'URL OTP et le QR code (sans activer la 2FA)", async () => {
+    const res = await request(app).post('/api/v1/backoffice/2fa/setup').set('Authorization', `Bearer ${staffFor2FAToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.otpauthUrl).toMatch(/^otpauth:\/\//);
+    expect(res.body.qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
+
+    const user = await User.findByPk(staffFor2FAId);
+    expect(user!.twoFactorEnabled).toBe(false);
+    expect(user!.twoFactorSecret).not.toBeNull();
+  });
+
+  it('confirm avec un code invalide retourne 400', async () => {
+    const res = await request(app).post('/api/v1/backoffice/2fa/confirm').set('Authorization', `Bearer ${staffFor2FAToken}`)
+      .send({ code: '000000' });
+    expect(res.status).toBe(400);
+  });
+
+  it("un superadmin peut réinitialiser la 2FA d'un autre staff (journalisé)", async () => {
+    const res = await request(app).post(`/api/v1/backoffice/staff/${staffFor2FAId}/2fa/reset`).set('Authorization', `Bearer ${superToken}`);
+    expect(res.status).toBe(200);
+
+    const user = await User.findByPk(staffFor2FAId);
+    expect(user!.twoFactorEnabled).toBe(false);
+    expect(user!.twoFactorSecret).toBeNull();
+
+    const logs = await request(app).get('/api/v1/backoffice/audit-logs?action=2fa_reset_by_admin').set('Authorization', `Bearer ${superToken}`);
+    expect(logs.body.total).toBeGreaterThanOrEqual(1);
+  });
+
+  it("un support ou readonly ne peut pas réinitialiser la 2FA d'un autre staff", async () => {
+    expect((await request(app).post(`/api/v1/backoffice/staff/${staffFor2FAId}/2fa/reset`).set('Authorization', `Bearer ${supportToken}`)).status).toBe(403);
+    expect((await request(app).post(`/api/v1/backoffice/staff/${staffFor2FAId}/2fa/reset`).set('Authorization', `Bearer ${readonlyToken}`)).status).toBe(403);
+  });
+
+  it('disable sans 2FA active retourne 400', async () => {
+    const res = await request(app).post('/api/v1/backoffice/2fa/disable').set('Authorization', `Bearer ${staffFor2FAToken}`)
+      .send({ code: '123456' });
+    expect(res.status).toBe(400);
+  });
+});
+
+describe('Supervision intégrations — PayTrack & DexPay (endpoints backoffice)', () => {
+  it('GET paytrack/events retourne une liste paginée (vide si aucun webhook reçu)', async () => {
+    const res = await request(app).get('/api/v1/backoffice/integrations/paytrack/events').set('Authorization', `Bearer ${superToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveProperty('data');
+    expect(res.body).toHaveProperty('total');
+    expect(res.body).toHaveProperty('totalPages');
+    expect(Array.isArray(res.body.data)).toBe(true);
+  });
+
+  it('GET paytrack/transactions retourne une liste paginée', async () => {
+    const res = await request(app).get('/api/v1/backoffice/integrations/paytrack/transactions').set('Authorization', `Bearer ${superToken}`);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.data)).toBe(true);
+  });
+
+  it('GET dexpay/events retourne une liste paginée', async () => {
+    const res = await request(app).get('/api/v1/backoffice/integrations/dexpay/events').set('Authorization', `Bearer ${superToken}`);
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.data)).toBe(true);
+  });
+
+  it('filtre par statut fonctionne (aucune anomalie = liste vide)', async () => {
+    const res = await request(app).get('/api/v1/backoffice/integrations/paytrack/events?statut=anomalie').set('Authorization', `Bearer ${superToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data.length).toBe(0);
+  });
+
+  it("un readonly ne peut pas accéder aux endpoints d'intégration", async () => {
+    expect((await request(app).get('/api/v1/backoffice/integrations/paytrack/events').set('Authorization', `Bearer ${readonlyToken}`)).status).toBe(403);
+    expect((await request(app).get('/api/v1/backoffice/integrations/dexpay/events').set('Authorization', `Bearer ${readonlyToken}`)).status).toBe(403);
   });
 });

@@ -79,6 +79,21 @@ export const backofficeApi = {
   // Audit
   listAuditLogs: (params?: { action?: string; page?: number; limit?: number }) =>
     adminApi.get('/backoffice/audit-logs', { params }).then(r => r.data),
+
+  // Integrations — supervision DexPay (abonnements)
+  listDexpayEvents: (params?: IntegrationParams) =>
+    adminApi.get<IntegrationPage<DexpayEvent>>('/backoffice/integrations/dexpay/events', { params }).then(r => r.data),
+
+  // 2FA staff (self-service) — le staff appelant agit sur son propre compte
+  setup2FA: () =>
+    adminApi.post<{ otpauthUrl: string; qrCodeDataUrl: string }>('/backoffice/2fa/setup').then(r => r.data),
+  confirm2FA: (code: string) =>
+    adminApi.post('/backoffice/2fa/confirm', { code }).then(r => r.data),
+  disable2FA: (code: string) =>
+    adminApi.post('/backoffice/2fa/disable', { code }).then(r => r.data),
+  // Superadmin uniquement — réinitialise la 2FA d'un autre membre du staff
+  resetStaff2FA: (id: number) =>
+    adminApi.post(`/backoffice/staff/${id}/2fa/reset`).then(r => r.data),
 }
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -213,4 +228,28 @@ export interface CreateStaffPayload {
   telephone: string
   password: string
   platformRole: 'superadmin' | 'support' | 'readonly'
+}
+
+export interface IntegrationParams {
+  statut?: string
+  companyId?: number
+  page?: number
+  limit?: number
+}
+
+export interface IntegrationPage<T> {
+  data: T[]
+  total: number
+  page: number
+  totalPages: number
+}
+
+export interface DexpayEvent {
+  id: number
+  eventId: string
+  type: string
+  companyId: number | null
+  statut: 'traite' | 'ignore' | 'anomalie'
+  message: string
+  createdAt: string
 }

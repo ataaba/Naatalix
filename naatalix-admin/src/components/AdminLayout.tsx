@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useState, FormEvent } from 'react'
+import { useMutation } from '@tanstack/react-query'
 import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
 import { useAdminAuthStore } from '@/store/adminAuthStore'
+import { backofficeApi } from '@/lib/adminApi'
 
 const S = {
   sidebarBg: '#011916',
@@ -31,11 +33,19 @@ const PAGE_TITLES: Record<string, string> = {
   '/staff':      'Personnel ATAABA',
   '/plans':      'Plans d\'abonnement',
   '/tickets':    'Tickets support',
-  '/audit-logs': 'Journal d\'audit',
+  '/audit-logs':    'Journal d\'audit',
+  '/integrations':  'Intégrations',
 }
+
+type TwoFAStep = 'idle' | 'qr' | 'confirm' | 'disable'
 
 export default function AdminLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [twoFAStep, setTwoFAStep] = useState<TwoFAStep>('idle')
+  const [qrData, setQrData] = useState<{ otpauthUrl: string; qrCodeDataUrl: string } | null>(null)
+  const [twoFACode, setTwoFACode] = useState('')
+  const [twoFAErr, setTwoFAErr] = useState('')
+  const [twoFASuccess, setTwoFASuccess] = useState('')
   const { staffName, platformRole, clearToken } = useAdminAuthStore()
   const navigate = useNavigate()
   const { pathname } = useLocation()
@@ -50,6 +60,35 @@ export default function AdminLayout() {
   function handleLogout() {
     clearToken()
     navigate('/login')
+  }
+
+  const setupMut = useMutation({
+    mutationFn: () => backofficeApi.setup2FA(),
+    onSuccess: (data) => { setQrData(data); setTwoFAStep('qr'); setTwoFAErr('') },
+    onError: () => setTwoFAErr('Erreur lors de la génération du QR code.'),
+  })
+
+  const confirmMut = useMutation({
+    mutationFn: (code: string) => backofficeApi.confirm2FA(code),
+    onSuccess: () => { setTwoFAStep('idle'); setTwoFASuccess('2FA activée avec succès.'); setTwoFACode(''); setTimeout(() => setTwoFASuccess(''), 4000) },
+    onError: () => setTwoFAErr('Code invalide. Réessayez.'),
+  })
+
+  const disableMut = useMutation({
+    mutationFn: (code: string) => backofficeApi.disable2FA(code),
+    onSuccess: () => { setTwoFAStep('idle'); setTwoFASuccess('2FA désactivée.'); setTwoFACode(''); setTimeout(() => setTwoFASuccess(''), 4000) },
+    onError: () => setTwoFAErr('Code invalide. Réessayez.'),
+  })
+
+  function openSetup() { setTwoFAStep('qr'); setTwoFAErr(''); setTwoFACode(''); setupMut.mutate() }
+  function openDisable() { setTwoFAStep('disable'); setTwoFAErr(''); setTwoFACode('') }
+  function closeTwoFA() { setTwoFAStep('idle'); setTwoFAErr(''); setTwoFACode(''); setQrData(null) }
+
+  function handle2FASubmit(e: FormEvent) {
+    e.preventDefault()
+    setTwoFAErr('')
+    if (twoFAStep === 'confirm') confirmMut.mutate(twoFACode)
+    else if (twoFAStep === 'disable') disableMut.mutate(twoFACode)
   }
 
   return (
@@ -118,11 +157,19 @@ export default function AdminLayout() {
           } />
 
           {(platformRole === 'superadmin' || platformRole === 'support') && (
-            <NavItem to="/tickets" label="Tickets support" icon={
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
-              </svg>
-            } />
+            <>
+              <NavItem to="/tickets" label="Tickets support" icon={
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                </svg>
+              } />
+              <NavItem to="/integrations" label="Intégrations" icon={
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/>
+                  <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+                </svg>
+              } />
+            </>
           )}
 
           {platformRole === 'superadmin' && (
@@ -170,6 +217,44 @@ export default function AdminLayout() {
               </div>
             </div>
           </div>
+          {twoFASuccess && (
+            <div style={{ padding: '6px 14px', fontSize: 11, color: '#16a34a', background: 'rgba(22,163,74,0.1)', borderRadius: 6, marginBottom: 4 }}>
+              {twoFASuccess}
+            </div>
+          )}
+          <button
+            onClick={openSetup}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+              padding: '8px 14px', borderRadius: 8, border: 'none',
+              background: 'transparent', cursor: 'pointer',
+              color: S.textMuted, fontSize: 13, fontWeight: 500,
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = S.sidebarHover)}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+            </svg>
+            Configurer 2FA
+          </button>
+          <button
+            onClick={openDisable}
+            style={{
+              width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+              padding: '8px 14px', borderRadius: 8, border: 'none',
+              background: 'transparent', cursor: 'pointer',
+              color: S.textMuted, fontSize: 13, fontWeight: 500,
+            }}
+            onMouseEnter={(e) => (e.currentTarget.style.background = S.sidebarHover)}
+            onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+              <line x1="4" y1="4" x2="20" y2="20"/>
+            </svg>
+            Désactiver 2FA
+          </button>
           <button
             onClick={handleLogout}
             style={{
@@ -231,6 +316,70 @@ export default function AdminLayout() {
           <Outlet />
         </main>
       </div>
+
+      {/* 2FA self-service modal */}
+      {twoFAStep !== 'idle' && (
+        <div style={{ position: 'fixed', inset: 0, zIndex: 200, background: 'rgba(0,0,0,.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
+          onClick={closeTwoFA}>
+          <div onClick={e => e.stopPropagation()} style={{ background: '#fff', borderRadius: 14, padding: 28, width: '100%', maxWidth: 420, boxShadow: '0 20px 60px rgba(0,0,0,.18)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+              <div style={{ fontWeight: 700, fontSize: 16, color: '#0f172a' }}>
+                {twoFAStep === 'qr' || twoFAStep === 'confirm' ? 'Activer la double authentification' : 'Désactiver la 2FA'}
+              </div>
+              <button onClick={closeTwoFA} style={{ border: 'none', background: 'none', cursor: 'pointer', color: '#94a3b8', padding: 4 }}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+
+            {setupMut.isPending && twoFAStep === 'qr' && (
+              <div style={{ textAlign: 'center', color: '#94a3b8', padding: '20px 0' }}>Génération en cours…</div>
+            )}
+
+            {twoFAStep === 'qr' && qrData && (
+              <>
+                <p style={{ fontSize: 13, color: '#475569', marginBottom: 16, lineHeight: 1.5 }}>
+                  Scannez ce QR code avec <strong>Google Authenticator</strong> ou <strong>Authy</strong>, puis entrez le code affiché pour activer la 2FA.
+                </p>
+                <div style={{ textAlign: 'center', marginBottom: 16 }}>
+                  <img src={qrData.qrCodeDataUrl} alt="QR Code 2FA" style={{ width: 180, height: 180, borderRadius: 8 }} />
+                </div>
+                <button onClick={() => { setTwoFAStep('confirm'); setTwoFAErr('') }}
+                  style={{ width: '100%', padding: '10px', borderRadius: 8, border: 'none', background: S.accent, color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
+                  J'ai scanné — entrer le code
+                </button>
+              </>
+            )}
+
+            {(twoFAStep === 'confirm' || twoFAStep === 'disable') && (
+              <form onSubmit={handle2FASubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <p style={{ fontSize: 13, color: '#475569', margin: 0, lineHeight: 1.5 }}>
+                  {twoFAStep === 'confirm'
+                    ? "Entrez le code à 6 chiffres affiché dans votre application d'authentification."
+                    : 'Entrez votre code TOTP actuel pour confirmer la désactivation.'}
+                </p>
+                {twoFAErr && (
+                  <div style={{ padding: '8px 12px', borderRadius: 7, background: '#fef2f2', color: '#dc2626', fontSize: 13 }}>{twoFAErr}</div>
+                )}
+                <input
+                  type="text" inputMode="numeric" maxLength={6} placeholder="000000" value={twoFACode}
+                  onChange={e => setTwoFACode(e.target.value.replace(/\D/g, ''))}
+                  style={{ padding: '11px 14px', borderRadius: 8, border: '1.5px solid #e9edf5', fontSize: 22, letterSpacing: 8, textAlign: 'center', color: '#1e293b', outline: 'none' }}
+                  autoFocus
+                />
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                  <button type="button" onClick={closeTwoFA} style={{ padding: '9px 18px', borderRadius: 8, border: '1.5px solid #e9edf5', background: '#fff', fontSize: 14, fontWeight: 500, color: '#475569', cursor: 'pointer' }}>
+                    Annuler
+                  </button>
+                  <button type="submit" disabled={twoFACode.length !== 6 || confirmMut.isPending || disableMut.isPending}
+                    style={{ padding: '9px 18px', borderRadius: 8, border: 'none', background: twoFAStep === 'disable' ? '#ef4444' : S.accent, color: '#fff', fontSize: 14, fontWeight: 600, cursor: 'pointer', opacity: (twoFACode.length !== 6) ? 0.5 : 1 }}>
+                    {(confirmMut.isPending || disableMut.isPending) ? 'Vérification…' : twoFAStep === 'confirm' ? 'Activer' : 'Désactiver'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </>
   )
 }

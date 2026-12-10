@@ -76,6 +76,41 @@ export const companyApi = {
     api.patch<CompanyUser>('/companies/me/profile', data),
 }
 
+// ── Support tickets ───────────────────────────────────────────────────────────
+export const supportApi = {
+  listMyTickets: (params?: { statut?: string }) =>
+    api.get<SupportTicket[]>('/support/tickets', { params }),
+  getMyTicket: (id: number) =>
+    api.get<SupportTicketDetail>(`/support/tickets/${id}`),
+  createTicket: (data: { sujet: string; message: string; categorie?: string; priorite?: string }) =>
+    api.post<SupportTicket>('/support/tickets', data),
+  replyMyTicket: (id: number, message: string) =>
+    api.post<SupportTicketMessage>(`/support/tickets/${id}/messages`, { message }),
+}
+
+export interface SupportTicket {
+  id: number
+  sujet: string
+  categorie: string
+  priorite: string
+  statut: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SupportTicketMessage {
+  id: number
+  ticketId: number
+  authorType: 'company_user' | 'staff'
+  message: string
+  interne: boolean
+  createdAt: string
+}
+
+export interface SupportTicketDetail extends SupportTicket {
+  messages: SupportTicketMessage[]
+}
+
 // ── CRM — Clients ─────────────────────────────────────────────────────────────
 export const customersApi = {
   list: (params?: CustomerParams) => api.get<PaginatedResponse<Customer>>('/crm/customers', { params }),

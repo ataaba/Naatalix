@@ -176,6 +176,15 @@ export const login = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
+    // Pour les membres d'une entreprise, vérifier que l'entreprise elle-même n'est pas suspendue
+    if (user.role === 'entreprise' && user.companyId) {
+      const company = await Company.findByPk(user.companyId, { attributes: ['statut'] });
+      if (company?.statut === 'suspendu') {
+        res.status(403).json({ error: 'Votre compte a été suspendu. Veuillez contacter le support ATAABA pour plus d\'informations.' });
+        return;
+      }
+    }
+
     // Si c'est un artisan, vérifier le statut de validation du profil artisan
     if (user.role === 'artisan') {
       const artisanProfile = await Artisan.findOne({ where: { userId: user.id } });

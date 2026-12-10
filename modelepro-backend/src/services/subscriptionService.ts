@@ -74,9 +74,21 @@ const DEFAULT_PLANS = [
 export const TRIAL_PLAN_CODE = 'business';
 
 export const ensureDefaultPlans = async (transaction?: Transaction): Promise<void> => {
+  const codes = DEFAULT_PLANS.map(p => p.code);
   for (const plan of DEFAULT_PLANS) {
-    await SubscriptionPlan.findOrCreate({ where: { code: plan.code }, defaults: plan, transaction });
+    const [record, created] = await SubscriptionPlan.findOrCreate({
+      where: { code: plan.code }, defaults: plan, transaction,
+    });
+    if (!created) {
+      await record.update({
+        nom: plan.nom, prixMensuel: plan.prixMensuel, prixAnnuel: plan.prixAnnuel,
+        maxUtilisateurs: plan.maxUtilisateurs, maxSites: plan.maxSites,
+        essaiJours: plan.essaiJours, features: plan.features,
+      }, { transaction });
+    }
   }
+  // Plans inconnus (hors DEFAULT_PLANS) → désactivés automatiquement
+  await SubscriptionPlan.update({ actif: false }, { where: { code: { [Op.notIn]: codes } }, transaction });
 };
 
 export const recordSubscriptionEvent = async (

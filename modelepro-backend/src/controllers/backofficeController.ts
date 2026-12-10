@@ -3,6 +3,7 @@ import { Op } from 'sequelize';
 import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import sequelize from '../config/database';
 import { User } from '../models/User';
+import { createNotification } from '../services/notificationService';
 import { Company } from '../models/Company';
 import { Customer } from '../models/Customer';
 import { Product } from '../models/Product';
@@ -273,6 +274,17 @@ export const suspendCompany = async (req: AuthenticatedRequest, res: Response): 
       await recordSubscriptionEvent({ companyId: company.id, type: 'suspension', toPlanId: sub.planId, statut: 'suspendu', actorUserId: req.user!.id, note: motif }, t);
     });
     await audit(req, 'company.suspend', { companyId: company.id, objectType: 'Company', objectId: company.id, details: { motif } });
+
+    // Notifier tous les membres de l'entreprise
+    const membres = await User.findAll({ where: { companyId: company.id }, attributes: ['id'] });
+    await Promise.all(membres.map(m => createNotification(
+      m.id, 'paiement',
+      'Compte suspendu',
+      motif
+        ? `Votre compte a été suspendu. Motif : ${motif}. Veuillez contacter le support ATAABA.`
+        : 'Votre compte a été suspendu. Veuillez contacter le support ATAABA pour plus d\'informations.',
+    )));
+
     res.status(200).json({ id: company.id, statut: 'suspendu' });
   } catch (error) {
     console.error('Erreur suspendCompany :', error);
@@ -298,6 +310,15 @@ export const reactivateCompany = async (req: AuthenticatedRequest, res: Response
       await recordSubscriptionEvent({ companyId: company.id, type: 'reactivation', toPlanId: sub.planId, statut: sub.statut, actorUserId: req.user!.id }, t);
     });
     await audit(req, 'company.reactivate', { companyId: company.id, objectType: 'Company', objectId: company.id });
+
+    // Notifier tous les membres de l'entreprise
+    const membres = await User.findAll({ where: { companyId: company.id }, attributes: ['id'] });
+    await Promise.all(membres.map(m => createNotification(
+      m.id, 'paiement',
+      'Compte réactivé',
+      'Votre compte a été réactivé. Vous pouvez vous connecter à nouveau.',
+    )));
+
     res.status(200).json({ id: company.id, statutAbonnement: sub.statut, statutEffectif: effectiveStatus(sub) });
   } catch (error) {
     console.error('Erreur reactivateCompany :', error);
