@@ -1,8 +1,9 @@
-import { useState, FormEvent, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
+import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/store/authStore'
-import { supportApi, type SupportTicket, type SupportTicketDetail } from '@/lib/api'
+import { supportApi, type SupportTicket } from '@/lib/api'
 import { EnvelopeSimple, WhatsappLogo, Globe, Clock, ArrowLeft, Plus, ChatCircle, ArrowRight } from '@phosphor-icons/react'
 
 // ── constants ─────────────────────────────────────────────────────────────────
