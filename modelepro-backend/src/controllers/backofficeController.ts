@@ -1,4 +1,4 @@
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { Op } from 'sequelize';
 import { AuthenticatedRequest } from '../middlewares/authMiddleware';
 import sequelize from '../config/database';
@@ -15,12 +15,81 @@ import { AuditLog } from '../models/AuditLog';
 import { SubscriptionPlan } from '../models/SubscriptionPlan';
 import { CompanySubscription } from '../models/CompanySubscription';
 import { SubscriptionEvent } from '../models/SubscriptionEvent';
-import { hashPassword } from '../utils/auth';
+import { hashPassword, comparePassword, generateToken, generateTwoFactorPendingToken } from '../utils/auth';
 import { recordAudit } from '../services/auditService';
 import { effectiveStatus, recordSubscriptionEvent, renewSubscription } from '../services/subscriptionService';
 
 const PLATFORM_ROLES = ['superadmin', 'support', 'readonly'] as const;
 const JOUR_MS = 24 * 60 * 60 * 1000;
+
+// Indicatifs CEDEAO triés du plus long au plus court pour éviter les faux positifs
+const CEDEAO_DIAL_CODES = ['245', '238', '232', '231', '234', '233', '228', '229', '227', '226', '225', '224', '223', '222', '221', '220'];
+const cleanPhone = (p: string) => {
+  const digits = p.replace(/\D/g, '');
+  if (digits.startsWith('0') && digits.length >= 9) return digits.slice(1);
+  for (const code of CEDEAO_DIAL_CODES) {
+    if (digits.startsWith(code) && digits.length > code.length + 5) return digits.slice(code.length);
+  }
+  return digits;
+};
+
+// POST /api/v1/backoffice/auth/login — public (pas de protect)
+// Endpoint dédié au staff ATAABA : ne cherche que les utilisateurs role='ataaba_staff' pour éviter
+// de matcher un compte entreprise ayant le même numéro de téléphone normalisé.
+export const loginStaff = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { telephone, password } = req.body;
+    const identifier = (telephone || '').trim();
+    if (!identifier || !password) {
+      res.status(400).json({ error: 'Téléphone et mot de passe requis.' });
+      return;
+    }
+
+    const phoneNormalized = cleanPhone(identifier);
+    const user = await User.findOne({
+      where: {
+        role: 'ataaba_staff',
+        [Op.or]: [
+          { telephone: identifier },
+          { telephone: phoneNormalized },
+          { telephone: `0${phoneNormalized}` },
+          ...CEDEAO_DIAL_CODES.map((code) => ({ telephone: `+${code}${phoneNormalized}` })),
+        ],
+      },
+    });
+
+    if (!user) {
+      res.status(404).json({ error: 'Aucun compte staff trouvé.' });
+      return;
+    }
+    if (user.statut === 'suspendu') {
+      res.status(403).json({ error: 'Ce compte a été désactivé.' });
+      return;
+    }
+
+    const isMatch = await comparePassword(password, user.password);
+    if (!isMatch) {
+      res.status(400).json({ error: 'Mot de passe incorrect.' });
+      return;
+    }
+
+    if (user.twoFactorEnabled && user.twoFactorMethod === 'totp') {
+      const tempToken = generateTwoFactorPendingToken(user.id);
+      res.status(200).json({ requiresTwoFactor: true, method: 'totp', tempToken });
+      return;
+    }
+
+    const token = generateToken(user.id, user.role, user.sessionVersion, { platformRole: user.platformRole });
+    res.status(200).json({
+      message: 'Connexion réussie !',
+      token,
+      user: { id: user.id, nom: user.nom, prenom: user.prenom, telephone: user.telephone, role: user.role, platformRole: user.platformRole },
+    });
+  } catch (error) {
+    console.error('Erreur loginStaff :', error);
+    res.status(500).json({ error: 'Une erreur est survenue lors de la connexion.' });
+  }
+};
 
 const audit = (req: AuthenticatedRequest, action: string, extra: { companyId?: number; objectType?: string; objectId?: number; details?: Record<string, unknown> } = {}) =>
   recordAudit({ actorUserId: req.user!.id, actorType: 'staff', req, action, ...extra });

@@ -37,16 +37,11 @@ export default function AdminLoginPage() {
     setLoading(true)
     setError('')
     try {
-      const res = await axios.post<{ token: string }>(`${BASE_URL}/auth/login`, {
+      const res = await axios.post<{ token: string }>(`${BASE_URL}/backoffice/auth/login`, {
         telephone: telephone.trim(),
         password,
       })
       const newToken = res.data.token
-      const payload = decodeJwt(newToken)
-      if (payload.role !== 'ataaba_staff') {
-        setError('Accès refusé. Ce compte n\'est pas autorisé à accéder au back-office.')
-        return
-      }
       setToken(newToken)
       navigate('/dashboard', { replace: true })
     } catch (err: unknown) {

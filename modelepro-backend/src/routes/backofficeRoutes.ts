@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { protect } from '../middlewares/authMiddleware';
 import { requirePlatformStaff } from '../middlewares/platformMiddleware';
 import {
+  loginStaff,
   createStaff, listStaff, setStaffStatus,
   listCompanies, getCompanyDetail, listCompanyMembers,
   listPlans, createPlan, updatePlan,
@@ -14,6 +15,9 @@ import { listEvents as listDexpayEvents } from '../controllers/dexpayController'
 import { setupTwoFactor, confirmTwoFactor, disableTwoFactor, resetStaffTwoFactor } from '../controllers/twoFactorController';
 
 const router = Router();
+
+// Route publique — pas de protect, filtre role='ataaba_staff' en interne
+router.post('/auth/login', loginStaff);
 
 // Back-office ATAABA (cahier des charges §14, F-019) : realm séparé des comptes entreprise,
 // revalidé en base à chaque requête (platformMiddleware). Toute action d'écriture est journalisée
